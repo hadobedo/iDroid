@@ -50,7 +50,8 @@ import java.util.concurrent.Executors;
  * the ROM, are what a touch raises. Elsewhere: Adreno's GPU minimum at the lowest step at or
  * above 500 MHz, and the top-app uclamp.min at 50.
  *
- * <p>On whenever the privileged bridge in Settings can reach root (Auto or Direct Root on a
+ * <p>Only where the power HAL has no performance hint sessions ({@link #possible}), and then
+ * whenever the privileged bridge in Settings can reach root (Auto or Direct Root on a
  * rooted phone, {@link HostPrivilege#hasRootCapability}). Shizuku over adb runs as the shell
  * user, which may not write these files.
  */
@@ -156,10 +157,31 @@ final class PerfBoost {
 
     private PerfBoost() {}
 
-    /** Whether the bridge can reach root, which the boost needs. */
+    /**
+     * Whether the boost is wanted and can run: the phone's power HAL has no performance hint
+     * sessions (where it has them, gpu/host/frame_hint.hpp's session over the host's frame
+     * threads boosts them the way Android boosts a game's), and the bridge can reach root.
+     */
     static boolean possible(Context ctx) {
+        if (hintSessions(ctx)) return false;
         HostPrivilege.getMode(ctx);
         return HostPrivilege.hasRootCapability() && HostPrivilege.hasSuBinary();
+    }
+
+    private static Boolean sessions;
+
+    /** Whether the power HAL takes performance hint sessions (a preferred update rate of 0 or more). */
+    private static boolean hintSessions(Context ctx) {
+        if (sessions == null) {
+            boolean has = false;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                android.os.PerformanceHintManager m = ctx.getSystemService(android.os.PerformanceHintManager.class);
+                has = m != null && m.getPreferredUpdateRateNanos() >= 0;
+            }
+            sessions = has;
+            if (has) Log.i(TAG, "perf boost: off, the power HAL takes hint sessions");
+        }
+        return sessions;
     }
 
     static void enter(Context ctx) {
