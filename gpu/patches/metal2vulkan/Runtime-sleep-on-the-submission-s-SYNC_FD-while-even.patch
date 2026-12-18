@@ -24,10 +24,10 @@ Signed-off-by: hadobedo <34556645+hadobedo@users.noreply.github.com>
  1 file changed, 7 insertions(+), 5 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/complete.rs b/crates/metal2vulkan-runtime/src/complete.rs
-index 45a39195d5dbd8dc6f6831be46455f8a252ae7d6..e92006e8f71cd9291e0f6e6335943a77c6a5abb3 100644
+index c0f478d37322971e5bec8f552b4a7753a2f1dc1c..759a41419a16a426072d14ae55ac98a40bd18712 100644
 --- a/crates/metal2vulkan-runtime/src/complete.rs
 +++ b/crates/metal2vulkan-runtime/src/complete.rs
-@@ -1377,12 +1377,14 @@ pub(crate) fn run(core: Arc<Core>) {
+@@ -1400,12 +1400,14 @@ pub(crate) fn run(core: Arc<Core>) {
          };
          #[cfg(all(test, any(m2v_gpu, m2v_cpu_icd)))]
          state.waits_for.clone_from(&values);
