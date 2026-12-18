@@ -864,6 +864,7 @@ public final class MainActivity extends Activity {
         applyPanelBrightness();
         applyImmersiveMode();
         syncPerformanceOverlay(isInPictureInPictureMode());
+        PerfBoost.enter(this);
     }
 
     @Override
@@ -884,6 +885,7 @@ public final class MainActivity extends Activity {
         if (mic != null) mic.focus(false);
         pendingQuickActions = false;
         if (quickActions != null) quickActions.setActive(false);
+        PerfBoost.exit();
         super.onPause();
     }
 
