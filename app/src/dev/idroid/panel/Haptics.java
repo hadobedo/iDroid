@@ -31,7 +31,7 @@ class Haptics implements HapticDetector.Sink {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
 
     private final Vibrator vibrator;
-    private final boolean amplitude, primitives;
+    private final boolean amplitude, primitives, thud, lowTick;
     private final int[] tapSupport;
     private long until;      // when the vibration under way ends by itself; 0: none
     private int amplitudeNow;
@@ -44,7 +44,8 @@ class Haptics implements HapticDetector.Sink {
             if (makers == null) makers = RichTapHaptics.create(c);
             if (makers != null) h = makers;
         }
-        Log.i(TAG, "played by " + h.getClass().getSimpleName());
+        Log.i(TAG, "played by " + h.getClass().getSimpleName()
+                + (h.primitives ? " (thud " + h.thud + ", low tick " + h.lowTick + ")" : ""));
         return h;
     }
 
@@ -53,6 +54,10 @@ class Haptics implements HapticDetector.Sink {
         amplitude = vibrator.hasAmplitudeControl();
         primitives = Build.VERSION.SDK_INT >= 30 && vibrator.areAllPrimitivesSupported(
                 VibrationEffect.Composition.PRIMITIVE_CLICK, VibrationEffect.Composition.PRIMITIVE_TICK);
+        // Heavy dull taps and faint dull ones, where the motor has a shape for them (TapShape).
+        thud = primitives && vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD);
+        lowTick = primitives && Build.VERSION.SDK_INT >= 31
+                && vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK);
         tapSupport = Build.VERSION.SDK_INT >= 30 && amplitude && !primitives
                 ? vibrator.areEffectsSupported(TAP_EFFECTS) : null;
     }
@@ -84,9 +89,14 @@ class Haptics implements HapticDetector.Sink {
     public void tap(float strength, float hz) {
         boolean sharp = hz >= SHARP_HZ;
         if (primitives) {
-            play(VibrationEffect.startComposition().addPrimitive(sharp && strength < 0.5f
-                    ? VibrationEffect.Composition.PRIMITIVE_TICK : VibrationEffect.Composition.PRIMITIVE_CLICK,
-                    felt(strength)).compose());
+            float intensity = TapShape.intensity(strength, hz), sharpness = TapShape.sharpness(hz);
+            int shape = TapShape.of(intensity, sharpness, thud, lowTick);
+            // `setprop log.tag.iDroidHaptic DEBUG` shows each tap, to tune TapShape by.
+            if (Log.isLoggable(TAG, Log.DEBUG))
+                Log.d(TAG, String.format(java.util.Locale.ROOT, "tap %.2f %.0f Hz (iOS %.2f at %.2f): primitive %d",
+                        strength, hz, intensity, sharpness, shape));
+            play(VibrationEffect.startComposition()
+                    .addPrimitive(shape, TapShape.scale(intensity)).compose());
             return;
         }
         if (Build.VERSION.SDK_INT >= 29) {
